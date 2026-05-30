@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Camera, Keyboard, Copy, Check } from "lucide-react";
+import Logo from "@/components/Logo";
 
 const TextToSignPanel = dynamic(() => import("@/components/Translation/TextToSignPanel"), {
   ssr: false,
@@ -18,9 +19,7 @@ const CameraPanel = dynamic(() => import("@/components/SignDetector/CameraPanel"
 
 type Mode = "text-to-sign" | "sign-to-text";
 
-const VOCAB_WORDS = [
-  "HELLO", "YES", "NO", "THANK YOU", "PLEASE", "SORRY", "HELP", "LOVE", "WATER", "MORE", "GOOD", "BAD",
-];
+const VOCAB_WORDS = ["HELLO", "YES", "NO", "THANK YOU", "I LOVE YOU", "PLEASE", "HELP", "GOOD"];
 
 export default function TranslatePage() {
   const [mode, setMode] = useState<Mode>("text-to-sign");
@@ -43,9 +42,8 @@ export default function TranslatePage() {
     <div className="flex min-h-screen flex-col bg-brand-paper">
       <header className="shrink-0 border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-6">
-          <Link href="/" className="flex items-center gap-2 text-stone-600 hover:text-teal-800">
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            <span className="text-sm font-medium">Home</span>
+          <Link href="/" className="flex items-center" aria-label="SignBridge home">
+            <Logo size={34} />
           </Link>
 
           <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1">
@@ -69,21 +67,28 @@ export default function TranslatePage() {
             />
           </div>
 
-          {mode === "sign-to-text" && (
-            <button
-              type="button"
-              onClick={() => setCameraActive((p) => !p)}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                cameraActive
-                  ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-                  : "border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
-              }`}
+          <div className="flex items-center gap-2">
+            {mode === "sign-to-text" && (
+              <button
+                type="button"
+                onClick={() => setCameraActive((p) => !p)}
+                className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                  cameraActive
+                    ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                    : "border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
+                }`}
+              >
+                {cameraActive ? "Stop camera" : "Start camera"}
+              </button>
+            )}
+            <Link
+              href="/"
+              className="flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2 text-sm font-medium text-stone-600 transition hover:bg-stone-50"
             >
-              {cameraActive ? "Stop camera" : "Start camera"}
-            </button>
-          )}
-
-          {mode === "text-to-sign" && <div className="w-[100px] hidden sm:block" />}
+              <ArrowLeft className="h-4 w-4" aria-hidden />
+              <span className="hidden sm:inline">Home</span>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -103,9 +108,9 @@ export default function TranslatePage() {
               <aside className="space-y-4">
                 <SidebarCard
                   title="For hearing partners"
-                  body="Type what you want to say. The skeleton signer uses the same pose data pipeline as the open-source sign.mt project—clear hand paths, not a toy 3D mesh."
+                  body="Type what you want to say, then choose how it's signed — a smooth skeleton, a crisp vector outline, or a rotatable 3D view. All use the same pose pipeline as the open-source sign.mt project."
                 />
-                <VocabCard words={VOCAB_WORDS} note="Camera mode recognizes these words when signed clearly." />
+                <VocabCard words={VOCAB_WORDS} note="Type anything in English — these are just common starters." />
               </aside>
             </motion.div>
           ) : (
@@ -122,7 +127,7 @@ export default function TranslatePage() {
               <aside className="space-y-4">
                 <SidebarCard
                   title="For deaf signers"
-                  body="Sign whole words, not spelled letters. Hold each sign about 1.2 seconds. Left and right hand labels match your mirror view."
+                  body="Pick a mode — fingerspell letters A–Z, sign numbers 0–9, or use whole-word shortcuts. Hold each sign steady until it locks in; pause briefly to add a space."
                 />
                 <div className="panel p-5">
                   <div className="mb-3 flex items-center justify-between">
@@ -144,7 +149,7 @@ export default function TranslatePage() {
                     )}
                   </p>
                 </div>
-                <VocabCard words={VOCAB_WORDS} note="Practice these signs in good lighting, hands centered." />
+                <VocabCard words={VOCAB_WORDS} note="Word-mode shortcuts. Letters & numbers work in their own modes." />
               </aside>
             </motion.div>
           )}

@@ -3,22 +3,26 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
+import { Bone, Spline, Box } from "lucide-react";
 import { fetchSignedPoseBlob } from "@/lib/signMtApi";
+import type { PoseRenderer } from "@/components/PoseViewer/PoseViewer";
 
-const PoseSkeletonViewer = dynamic(() => import("@/components/PoseViewer/PoseSkeletonViewer"), {
+const PoseViewer = dynamic(() => import("@/components/PoseViewer/PoseViewer"), {
   ssr: false,
 });
 
-const EXAMPLE_PHRASES = [
-  "Hello, how are you?",
-  "Thank you",
-  "I need help please",
-  "Nice to meet you",
+const EXAMPLE_PHRASES = ["Hello, how are you?", "Thank you", "I need help please", "Nice to meet you"];
+
+const VIEWERS: { id: PoseRenderer; label: string; icon: typeof Bone; hint: string }[] = [
+  { id: "canvas", label: "Skeleton", icon: Bone, hint: "Smooth skeleton signer" },
+  { id: "svg", label: "Vector", icon: Spline, hint: "Crisp vector outline" },
+  { id: "interactive", label: "3D", icon: Box, hint: "Rotatable 3D view" },
 ];
 
 export default function TextToSignPanel() {
   const [inputText, setInputText] = useState("");
   const [poseUrl, setPoseUrl] = useState<string | null>(null);
+  const [renderer, setRenderer] = useState<PoseRenderer>("canvas");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastTranslated, setLastTranslated] = useState("");
@@ -108,11 +112,30 @@ export default function TextToSignPanel() {
       </div>
 
       <div className="min-h-0 flex-1">
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between gap-3">
           <h3 className="font-display text-sm font-semibold text-stone-800">Sign animation</h3>
-          {lastTranslated && !isLoading && (
-            <span className="text-xs text-stone-400">Powered by sign.mt pose engine</span>
-          )}
+
+          {/* Viewer / avatar selector */}
+          <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1">
+            {VIEWERS.map((v) => {
+              const Icon = v.icon;
+              const active = renderer === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setRenderer(v.id)}
+                  title={v.hint}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    active ? "bg-white text-teal-800 shadow-sm" : "text-stone-500 hover:text-stone-700"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden />
+                  {v.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {isLoading ? (
@@ -121,14 +144,13 @@ export default function TextToSignPanel() {
             <p className="mt-4 text-sm text-stone-500">Building sign sequence…</p>
           </div>
         ) : (
-          <motion.div
-            key={poseUrl || "empty"}
-            initial={{ opacity: 0.6 }}
-            animate={{ opacity: 1 }}
-            className="h-full"
-          >
-            <PoseSkeletonViewer poseUrl={poseUrl} className="h-full min-h-[320px]" />
+          <motion.div key={poseUrl || "empty"} initial={{ opacity: 0.6 }} animate={{ opacity: 1 }} className="h-full">
+            <PoseViewer poseUrl={poseUrl} renderer={renderer} className="h-full min-h-[320px]" />
           </motion.div>
+        )}
+
+        {lastTranslated && !isLoading && (
+          <p className="mt-2 text-right text-xs text-stone-400">Powered by the sign.mt pose engine</p>
         )}
       </div>
     </div>

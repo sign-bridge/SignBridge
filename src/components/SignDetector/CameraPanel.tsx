@@ -4,15 +4,30 @@ import { useRef, useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCamera } from "@/hooks/useCamera";
 import { useHandDetection } from "@/hooks/useHandDetection";
-import { smoothWordRecognition } from "@/lib/aslGestures";
+import { smoothRecognition, resetRecognitionBuffer, type RecognitionMode } from "@/lib/aslGestures";
 
 interface CameraPanelProps {
   onTextUpdate: (text: string) => void;
   isActive: boolean;
 }
 
-const WORD_HOLD_MS = 1200;
-const WORD_GAP_MS = 1800;
+// Hold time before a sign is committed, per mode.
+const HOLD_MS: Record<RecognitionMode, number> = {
+  letters: 750,
+  numbers: 750,
+  words: 1100,
+};
+// No-hand gap that inserts a space (word boundary) while fingerspelling.
+const SPACE_GAP_MS = 1600;
+
+const MODE_TABS: { id: RecognitionMode; label: string; sub: string }[] = [
+  { id: "letters", label: "ABC", sub: "Letters" },
+  { id: "numbers", label: "123", sub: "Numbers" },
+  { id: "words", label: "Words", sub: "Phrases" },
+];
+
+// A small curated set of shortcuts shown in the UI (all word-signs still work).
+const WORD_SHORTCUTS = ["HELLO", "YES", "NO", "THANK YOU", "I LOVE YOU"];
 
 export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -25,78 +40,131 @@ export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps
     isCameraActive
   );
 
-  const [recognizedText, setRecognizedText] = useState("");
-  const [currentWord, setCurrentWord] = useState<string | null>(null);
+  const [mode, setMode] = useState<RecognitionMode>("letters");
+  const [text, setText] = useState("");
+  const [current, setCurrent] = useState<string | null>(null);
   const [confidence, setConfidence] = useState(0);
-  const [isHolding, setIsHolding] = useState(false);
+  const [holdProgress, setHoldProgress] = useState(0);
 
-  const lastWordRef = useRef<string | null>(null);
-  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const gapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const addedWordsRef = useRef<string>("");
+  const textRef = useRef("");
+  const modeRef = useRef<RecognitionMode>("letters");
+  modeRef.current = mode;
 
-  const addWord = useCallback(
-    (word: string) => {
-      const prefix = addedWordsRef.current.length > 0 ? " " : "";
-      addedWordsRef.current += prefix + word;
-      setRecognizedText(addedWordsRef.current);
-      onTextUpdate(addedWordsRef.current);
+  const committedRef = useRef<string | null>(null);
+  const holdStartRef = useRef<number | null>(null);
+  const holdValueRef = useRef<string | null>(null);
+  const spaceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const setTranscript = useCallback(
+    (next: string) => {
+      textRef.current = next;
+      setText(next);
+      onTextUpdate(next);
     },
     [onTextUpdate]
   );
 
-  const clearText = useCallback(() => {
-    addedWordsRef.current = "";
-    setRecognizedText("");
-    onTextUpdate("");
-  }, [onTextUpdate]);
+  const commit = useCallback(
+    (value: string) => {
+      if (modeRef.current === "words") {
+        const prefix = textRef.current && !textRef.current.endsWith(" ") ? " " : "";
+        setTranscript(textRef.current + prefix + value + " ");
+      } else {
+        // letters / numbers → fingerspell directly onto the current word
+        setTranscript(textRef.current + value);
+      }
+    },
+    [setTranscript]
+  );
 
-  const deleteLastWord = useCallback(() => {
-    const parts = addedWordsRef.current.trim().split(/\s+/);
-    parts.pop();
-    addedWordsRef.current = parts.join(" ");
-    setRecognizedText(addedWordsRef.current);
-    onTextUpdate(addedWordsRef.current);
-  }, [onTextUpdate]);
+  const addSpace = useCallback(() => {
+    if (textRef.current && !textRef.current.endsWith(" ")) {
+      setTranscript(textRef.current + " ");
+    }
+  }, [setTranscript]);
 
+  const backspace = useCallback(() => {
+    setTranscript(textRef.current.replace(/\s+$/, "").slice(0, -1));
+  }, [setTranscript]);
+
+  const clearAll = useCallback(() => {
+    setTranscript("");
+    committedRef.current = null;
+  }, [setTranscript]);
+
+  // Switching mode resets the smoothing buffer & hold state.
+  useEffect(() => {
+    resetRecognitionBuffer();
+    committedRef.current = null;
+    holdStartRef.current = null;
+    holdValueRef.current = null;
+    setCurrent(null);
+    setHoldProgress(0);
+  }, [mode]);
+
+  // Recognition loop driven by new hand frames.
   useEffect(() => {
     if (!isReady || hands.length === 0) {
-      setCurrentWord(null);
+      setCurrent(null);
       setConfidence(0);
-      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      setHoldProgress(0);
+      holdStartRef.current = null;
+      holdValueRef.current = null;
+      committedRef.current = null; // allow re-commit of the same sign after the hand leaves
+
+      // Insert a space after a pause while fingerspelling.
+      if (modeRef.current !== "words" && !spaceTimerRef.current && textRef.current && !textRef.current.endsWith(" ")) {
+        spaceTimerRef.current = setTimeout(() => {
+          addSpace();
+          spaceTimerRef.current = null;
+        }, SPACE_GAP_MS);
+      }
       return;
     }
 
-    const dominantHand = [...hands].sort((a, b) => b.score - a.score)[0];
-    const result = smoothWordRecognition(dominantHand.landmarks);
-
-    if (result) {
-      setCurrentWord(result.word);
-      setConfidence(result.confidence);
-
-      if (result.word !== lastWordRef.current) {
-        lastWordRef.current = result.word;
-        setIsHolding(false);
-        if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-
-        holdTimerRef.current = setTimeout(() => {
-          addWord(result.word);
-          setIsHolding(true);
-          lastWordRef.current = null;
-
-          if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
-          gapTimerRef.current = setTimeout(() => {
-            lastWordRef.current = null;
-          }, WORD_GAP_MS);
-        }, WORD_HOLD_MS);
-      }
-    } else {
-      setCurrentWord(null);
-      setConfidence(0);
-      lastWordRef.current = null;
-      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    if (spaceTimerRef.current) {
+      clearTimeout(spaceTimerRef.current);
+      spaceTimerRef.current = null;
     }
-  }, [hands, isReady, addWord]);
+
+    const dominant = [...hands].sort((a, b) => b.score - a.score)[0];
+    const result = smoothRecognition(dominant.landmarks, modeRef.current);
+
+    if (!result) {
+      setCurrent(null);
+      setConfidence(0);
+      setHoldProgress(0);
+      holdStartRef.current = null;
+      holdValueRef.current = null;
+      return;
+    }
+
+    setCurrent(result.value);
+    setConfidence(result.confidence);
+
+    const now = performance.now();
+    if (holdValueRef.current !== result.value) {
+      holdValueRef.current = result.value;
+      holdStartRef.current = now;
+      setHoldProgress(0);
+      return;
+    }
+
+    if (committedRef.current === result.value) {
+      setHoldProgress(1);
+      return; // already committed; wait for a different sign
+    }
+
+    const held = now - (holdStartRef.current ?? now);
+    const need = HOLD_MS[modeRef.current];
+    setHoldProgress(Math.min(held / need, 1));
+
+    if (held >= need) {
+      commit(result.value);
+      committedRef.current = result.value;
+      setHoldProgress(1);
+    }
+  }, [hands, isReady, commit, addSpace]);
 
   useEffect(() => {
     if (isActive) startCamera();
@@ -105,16 +173,42 @@ export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps
 
   useEffect(() => {
     return () => {
-      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-      if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
+      if (spaceTimerRef.current) clearTimeout(spaceTimerRef.current);
     };
   }, []);
 
   const error = cameraError || detectionError;
   const confidencePct = Math.round(confidence * 100);
+  const holdPct = Math.round(holdProgress * 100);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
+      {/* Mode selector */}
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        <div className="flex rounded-xl border border-stone-200 bg-stone-50 p-1">
+          {MODE_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMode(tab.id)}
+              className={`relative flex flex-col items-center rounded-lg px-4 py-1.5 text-sm font-semibold transition ${
+                mode === tab.id ? "bg-white text-teal-800 shadow-sm" : "text-stone-500 hover:text-stone-700"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className="text-[10px] font-normal text-stone-400">{tab.sub}</span>
+            </button>
+          ))}
+        </div>
+        {isCameraActive && isReady && (
+          <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-500">
+            <span className="status-active" />
+            {hands.length > 0 ? `${hands.length} hand${hands.length > 1 ? "s" : ""}` : "no hand"} · {fps} FPS
+          </div>
+        )}
+      </div>
+
+      {/* Camera viewport */}
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-stone-200 bg-stone-900">
         <video
           ref={videoRef}
@@ -123,7 +217,6 @@ export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps
           muted
           style={{ transform: "scaleX(-1)" }}
         />
-
         <canvas
           ref={canvasRef}
           className="absolute inset-0 h-full w-full"
@@ -144,9 +237,12 @@ export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps
                 />
               </svg>
             </div>
-            <p className="text-sm text-stone-300">
-              Start the camera, then sign <span className="font-medium text-teal-300">whole words</span> (hold each sign
-              ~1.2s).
+            <p className="max-w-xs text-sm text-stone-300">
+              Start the camera, then sign{" "}
+              <span className="font-medium text-teal-300">
+                {mode === "words" ? "whole words" : mode === "numbers" ? "numbers 0–9" : "letters A–Z"}
+              </span>
+              . Hold each sign steady to lock it in.
             </p>
           </div>
         )}
@@ -164,33 +260,27 @@ export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps
           </div>
         )}
 
-        {isCameraActive && isReady && (
-          <div className="absolute left-4 top-4 flex items-center gap-2 rounded-lg bg-stone-900/70 px-3 py-1.5 backdrop-blur-sm">
-            <div className="status-active" />
-            <span className="text-xs font-medium text-teal-300">{fps} FPS</span>
-          </div>
-        )}
-
+        {/* Live detection chip */}
         <AnimatePresence>
-          {currentWord && (
+          {current && (
             <motion.div
-              key={currentWord}
+              key={current}
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="absolute bottom-6 right-6"
+              className="absolute bottom-5 right-5"
             >
               <div
-                className={`rounded-2xl border bg-stone-900/80 px-4 py-3 backdrop-blur-md ${
-                  isHolding ? "border-emerald-400/60" : "border-teal-400/40"
+                className={`rounded-2xl border bg-stone-900/80 px-5 py-3 backdrop-blur-md ${
+                  holdProgress >= 1 ? "border-emerald-400/70" : "border-teal-400/40"
                 }`}
               >
                 <p className="text-[10px] uppercase tracking-widest text-stone-400">Detected</p>
-                <p className="font-display text-2xl font-bold text-white">{currentWord}</p>
-                <div className="mt-2 h-1 w-24 overflow-hidden rounded-full bg-stone-700">
+                <p className="font-display text-3xl font-bold leading-tight text-white">{current}</p>
+                <div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-stone-700">
                   <div
-                    className="h-full rounded-full bg-teal-400 transition-all"
-                    style={{ width: `${confidencePct}%` }}
+                    className={`h-full rounded-full transition-all ${holdProgress >= 1 ? "bg-emerald-400" : "bg-teal-400"}`}
+                    style={{ width: `${Math.max(holdPct, confidencePct * 0.3)}%` }}
                   />
                 </div>
               </div>
@@ -199,38 +289,54 @@ export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps
         </AnimatePresence>
       </div>
 
+      {/* Word shortcuts (only in Words mode, curated subset) */}
+      {mode === "words" && (
+        <div className="flex shrink-0 flex-wrap gap-1.5">
+          {WORD_SHORTCUTS.map((w) => (
+            <span key={w} className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-500">
+              {w}
+            </span>
+          ))}
+          <span className="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-400">+ more</span>
+        </div>
+      )}
+
+      {/* Transcript */}
       <div className="shrink-0 rounded-2xl border border-stone-200 bg-white p-4">
         <div className="mb-3 flex items-center justify-between">
-          <span className="text-xs font-medium uppercase tracking-wider text-stone-500">Recognized words</span>
+          <h3 className="text-sm font-semibold text-stone-800">Live transcript</h3>
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={deleteLastWord}
+              onClick={addSpace}
               className="rounded-lg border border-stone-200 px-3 py-1 text-xs text-stone-600 hover:bg-stone-50"
             >
-              Undo word
+              Space
             </button>
             <button
               type="button"
-              onClick={clearText}
-              className="rounded-lg border border-red-200 px-3 py-1 text-xs text-red-600 hover:bg-red-50"
+              onClick={backspace}
+              className="rounded-lg border border-stone-200 px-3 py-1 text-xs text-stone-600 hover:bg-stone-50"
+            >
+              ⌫ Delete
+            </button>
+            <button
+              type="button"
+              onClick={clearAll}
+              className="rounded-lg border border-stone-200 px-3 py-1 text-xs text-stone-600 hover:bg-stone-50"
             >
               Clear
             </button>
           </div>
         </div>
-        <p className="min-h-[3rem] text-lg leading-relaxed text-stone-800">
-          {recognizedText || (
-            <span className="text-stone-400">Sign a word like HELLO, YES, THANK YOU, or LOVE…</span>
+        <p className="min-h-[40px] text-lg text-stone-800">
+          {text || (
+            <span className="text-stone-400">
+              Signed {mode === "words" ? "words" : "characters"} will appear here…
+            </span>
           )}
         </p>
       </div>
-
-      {isCameraActive && isReady && (
-        <p className="text-center text-xs text-stone-500">
-          Hold each sign steady for about 1.2 seconds. Pause briefly between words.
-        </p>
-      )}
     </div>
   );
 }

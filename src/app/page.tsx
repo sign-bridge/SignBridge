@@ -11,6 +11,7 @@ import {
   ArrowRight,
   GraduationCap,
 } from "lucide-react";
+import Logo, { LogoMark } from "@/components/Logo";
 
 const features = [
   {
@@ -44,11 +45,8 @@ export default function Home() {
     <main className="min-h-screen">
       <header className="sticky top-0 z-50 border-b border-stone-200/80 bg-brand-paper/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-sm font-bold text-white">
-              SB
-            </div>
-            <span className="font-display text-lg font-semibold tracking-tight">SignBridge</span>
+          <Link href="/" className="flex items-center" aria-label="SignBridge home">
+            <Logo size={36} />
           </Link>
           <nav className="hidden items-center gap-8 text-sm text-stone-600 md:flex">
             <a href="#how" className="hover:text-teal-800">
@@ -200,6 +198,9 @@ export default function Home() {
       </section>
 
       <footer className="border-t border-stone-200 px-6 py-8 text-center text-sm text-stone-500">
+        <div className="mb-3 flex justify-center">
+          <LogoMark size={32} />
+        </div>
         <p>
           SignBridge · Text-to-sign powered by{" "}
           <a
