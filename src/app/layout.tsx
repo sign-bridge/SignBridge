@@ -1,23 +1,30 @@
 import type { Metadata, Viewport } from "next";
+import { Fraunces, DM_Sans } from "next/font/google";
 import "./globals.css";
 
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
+  display: "swap",
+});
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "SignBridge — Bridging Worlds Through Sign Language",
+  title: "SignBridge — Learn & Communicate in Sign Language",
   description:
-    "Real-time bidirectional communication between deaf and hearing people. Type text to see sign language animations, or use your camera to translate signs into text.",
-  keywords: ["sign language", "ASL", "deaf", "translation", "accessibility", "communication"],
-  authors: [{ name: "SignBridge" }],
-  openGraph: {
-    title: "SignBridge — Bridging Worlds Through Sign Language",
-    description: "Real-time bidirectional sign language communication platform",
-    type: "website",
-  },
+    "An educational bridge between deaf and hearing communities. Type to watch ASL skeleton signing, or sign words on camera to generate text.",
+  keywords: ["sign language", "ASL", "education", "deaf", "accessibility", "communication"],
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0A0A0F",
+  themeColor: "#fafaf9",
 };
 
 export default function RootLayout({
@@ -26,17 +33,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="antialiased min-h-screen bg-brand-dark text-white overflow-x-hidden">
-        <div className="scan-line" />
+    <html lang="en" className={`${fraunces.variable} ${dmSans.variable}`}>
+      <body className="min-h-screen bg-brand-paper font-sans text-brand-ink antialiased">
         {children}
       </body>
     </html>

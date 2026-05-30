@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  transpilePackages: ["pose-viewer"],
   webpack: (config) => {
     config.resolve.fallback = {
       ...config.resolve.fallback,

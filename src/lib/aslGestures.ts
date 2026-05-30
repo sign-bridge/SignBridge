@@ -11,6 +11,12 @@ export interface GestureResult {
   word?: string;
 }
 
+export interface WordGestureResult {
+  word: string;
+  confidence: number;
+  description: string;
+}
+
 // Finger tip indices
 const FINGER_TIPS = [4, 8, 12, 16, 20];
 const FINGER_MCPS = [2, 5, 9, 13, 17];
@@ -297,38 +303,87 @@ export const WORD_SIGNS: WordSign[] = [
       return f.index && !f.middle && !f.ring && f.pinky && f.thumb;
     },
   },
+  {
+    word: "WATER",
+    description: "W handshape",
+    condition: (lm) => {
+      const f = getFingerStates(lm);
+      return f.index && f.middle && f.ring && !f.pinky && !f.thumb;
+    },
+  },
+  {
+    word: "GOOD",
+    description: "Thumbs up",
+    condition: (lm) => {
+      const f = getFingerStates(lm);
+      return !f.index && !f.middle && !f.ring && !f.pinky && f.thumb && lm[4].y < lm[8].y;
+    },
+  },
+  {
+    word: "BAD",
+    description: "Thumbs down",
+    condition: (lm) => {
+      const f = getFingerStates(lm);
+      return !f.index && !f.middle && !f.ring && !f.pinky && f.thumb && lm[4].y > lm[8].y + 0.05;
+    },
+  },
 ];
 
-// Smoothing buffer for gesture recognition
-const GESTURE_BUFFER_SIZE = 5;
-const gestureBuffer: (string | null)[] = [];
+export function recognizeASLWord(landmarks: HandLandmarks): WordGestureResult | null {
+  if (!landmarks || landmarks.length < 21) return null;
 
-export function smoothGestureRecognition(landmarks: HandLandmarks): GestureResult | null {
-  const result = recognizeASLLetter(landmarks);
-  const detected = result?.letter || null;
+  for (const sign of WORD_SIGNS) {
+    if (sign.condition(landmarks)) {
+      return { word: sign.word, confidence: 0.82, description: sign.description };
+    }
+  }
 
-  gestureBuffer.push(detected);
-  if (gestureBuffer.length > GESTURE_BUFFER_SIZE) {
-    gestureBuffer.shift();
+  return null;
+}
+
+const WORD_BUFFER_SIZE = 8;
+const wordBuffer: (string | null)[] = [];
+
+export function smoothWordRecognition(landmarks: HandLandmarks): WordGestureResult | null {
+  const result = recognizeASLWord(landmarks);
+  const detected = result?.word || null;
+
+  wordBuffer.push(detected);
+  if (wordBuffer.length > WORD_BUFFER_SIZE) {
+    wordBuffer.shift();
   }
 
   const counts: Record<string, number> = {};
   let maxCount = 0;
-  let maxLetter = null;
+  let maxWord: string | null = null;
 
-  for (const g of gestureBuffer) {
+  for (const g of wordBuffer) {
     if (g) {
       counts[g] = (counts[g] || 0) + 1;
       if (counts[g] > maxCount) {
         maxCount = counts[g];
-        maxLetter = g;
+        maxWord = g;
       }
     }
   }
 
-  if (maxLetter && maxCount >= Math.ceil(GESTURE_BUFFER_SIZE * 0.6)) {
-    return { letter: maxLetter, confidence: maxCount / GESTURE_BUFFER_SIZE };
+  const threshold = Math.ceil(WORD_BUFFER_SIZE * 0.65);
+  if (maxWord && maxCount >= threshold) {
+    const match = WORD_SIGNS.find((s) => s.word === maxWord);
+    return {
+      word: maxWord,
+      confidence: maxCount / WORD_BUFFER_SIZE,
+      description: match?.description || maxWord,
+    };
   }
 
+  return null;
+}
+
+export function smoothGestureRecognition(landmarks: HandLandmarks): GestureResult | null {
+  const word = smoothWordRecognition(landmarks);
+  if (word) {
+    return { letter: word.word, confidence: word.confidence, isWord: true, word: word.word };
+  }
   return null;
 }

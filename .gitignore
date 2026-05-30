@@ -10,6 +10,9 @@ node_modules/
 # Production
 /build
 
+# Reference clone (local study only)
+sign-translate-ref/
+
 # Misc
 .DS_Store
 *.pem
