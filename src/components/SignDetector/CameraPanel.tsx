@@ -4,15 +4,15 @@ import { useRef, useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCamera } from "@/hooks/useCamera";
 import { useHandDetection } from "@/hooks/useHandDetection";
-import { smoothGestureRecognition } from "@/lib/aslGestures";
+import { smoothWordRecognition } from "@/lib/aslGestures";
 
 interface CameraPanelProps {
   onTextUpdate: (text: string) => void;
   isActive: boolean;
 }
 
-const LETTER_HOLD_MS = 800;
-const WORD_SPACE_MS = 1500;
+const WORD_HOLD_MS = 1200;
+const WORD_GAP_MS = 1800;
 
 export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -26,96 +26,87 @@ export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps
   );
 
   const [recognizedText, setRecognizedText] = useState("");
-  const [currentLetter, setCurrentLetter] = useState<string | null>(null);
+  const [currentWord, setCurrentWord] = useState<string | null>(null);
   const [confidence, setConfidence] = useState(0);
   const [isHolding, setIsHolding] = useState(false);
 
-  const lastLetterRef = useRef<string | null>(null);
+  const lastWordRef = useRef<string | null>(null);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const addedLettersRef = useRef<string>("");
+  const gapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const addedWordsRef = useRef<string>("");
 
-  const addLetter = useCallback((letter: string) => {
-    addedLettersRef.current += letter;
-    setRecognizedText(addedLettersRef.current);
-    onTextUpdate(addedLettersRef.current);
-  }, [onTextUpdate]);
-
-  const addSpace = useCallback(() => {
-    if (addedLettersRef.current && !addedLettersRef.current.endsWith(" ")) {
-      addedLettersRef.current += " ";
-      setRecognizedText(addedLettersRef.current);
-      onTextUpdate(addedLettersRef.current);
-    }
-  }, [onTextUpdate]);
+  const addWord = useCallback(
+    (word: string) => {
+      const prefix = addedWordsRef.current.length > 0 ? " " : "";
+      addedWordsRef.current += prefix + word;
+      setRecognizedText(addedWordsRef.current);
+      onTextUpdate(addedWordsRef.current);
+    },
+    [onTextUpdate]
+  );
 
   const clearText = useCallback(() => {
-    addedLettersRef.current = "";
+    addedWordsRef.current = "";
     setRecognizedText("");
     onTextUpdate("");
   }, [onTextUpdate]);
 
-  const deleteLast = useCallback(() => {
-    addedLettersRef.current = addedLettersRef.current.slice(0, -1);
-    setRecognizedText(addedLettersRef.current);
-    onTextUpdate(addedLettersRef.current);
+  const deleteLastWord = useCallback(() => {
+    const parts = addedWordsRef.current.trim().split(/\s+/);
+    parts.pop();
+    addedWordsRef.current = parts.join(" ");
+    setRecognizedText(addedWordsRef.current);
+    onTextUpdate(addedWordsRef.current);
   }, [onTextUpdate]);
 
-  // Process hand gestures into letters
   useEffect(() => {
     if (!isReady || hands.length === 0) {
-      setCurrentLetter(null);
+      setCurrentWord(null);
       setConfidence(0);
       if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-
-      if (wordTimerRef.current) clearTimeout(wordTimerRef.current);
-      wordTimerRef.current = setTimeout(() => {
-        addSpace();
-      }, WORD_SPACE_MS);
-
       return;
     }
 
-    if (wordTimerRef.current) clearTimeout(wordTimerRef.current);
-
-    const dominantHand = hands[0];
-    const result = smoothGestureRecognition(dominantHand.landmarks);
+    const dominantHand = [...hands].sort((a, b) => b.score - a.score)[0];
+    const result = smoothWordRecognition(dominantHand.landmarks);
 
     if (result) {
-      setCurrentLetter(result.letter);
+      setCurrentWord(result.word);
       setConfidence(result.confidence);
 
-      if (result.letter !== lastLetterRef.current) {
-        lastLetterRef.current = result.letter;
+      if (result.word !== lastWordRef.current) {
+        lastWordRef.current = result.word;
         setIsHolding(false);
         if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
 
         holdTimerRef.current = setTimeout(() => {
-          addLetter(result.letter);
+          addWord(result.word);
           setIsHolding(true);
-          lastLetterRef.current = null;
-        }, LETTER_HOLD_MS);
+          lastWordRef.current = null;
+
+          if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
+          gapTimerRef.current = setTimeout(() => {
+            lastWordRef.current = null;
+          }, WORD_GAP_MS);
+        }, WORD_HOLD_MS);
       }
     } else {
-      setCurrentLetter(null);
+      setCurrentWord(null);
       setConfidence(0);
-      lastLetterRef.current = null;
+      lastWordRef.current = null;
       if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     }
-  }, [hands, isReady, addLetter, addSpace]);
+  }, [hands, isReady, addWord]);
 
   useEffect(() => {
-    if (isActive) {
-      startCamera();
-    } else {
-      stopCamera();
-    }
+    if (isActive) startCamera();
+    else stopCamera();
   }, [isActive, startCamera, stopCamera]);
 
   useEffect(() => {
     return () => {
       if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-      if (wordTimerRef.current) clearTimeout(wordTimerRef.current);
+      if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
     };
   }, []);
 
@@ -123,89 +114,82 @@ export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps
   const confidencePct = Math.round(confidence * 100);
 
   return (
-    <div className="flex flex-col h-full gap-4">
-      {/* Camera viewport */}
-      <div className="relative flex-1 rounded-2xl overflow-hidden bg-brand-darker border border-brand-border min-h-0">
-        {/* Video feed */}
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-stone-200 bg-stone-900">
         <video
           ref={videoRef}
-          className="absolute inset-0 w-full h-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover"
           playsInline
           muted
           style={{ transform: "scaleX(-1)" }}
         />
 
-        {/* Canvas overlay for hand landmarks */}
         <canvas
           ref={canvasRef}
-          className="absolute inset-0 w-full h-full"
+          className="absolute inset-0 h-full w-full"
           width={640}
           height={480}
           style={{ transform: "scaleX(-1)" }}
         />
 
-        {/* Corner decorations */}
-        <div className="absolute top-3 left-3 w-8 h-8 border-t-2 border-l-2 border-violet-500 rounded-tl-lg" />
-        <div className="absolute top-3 right-3 w-8 h-8 border-t-2 border-r-2 border-violet-500 rounded-tr-lg" />
-        <div className="absolute bottom-3 left-3 w-8 h-8 border-b-2 border-l-2 border-cyan-500 rounded-bl-lg" />
-        <div className="absolute bottom-3 right-3 w-8 h-8 border-b-2 border-r-2 border-cyan-500 rounded-br-lg" />
-
-        {/* Not active overlay */}
         {!isCameraActive && !error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-brand-darker/90 backdrop-blur-sm">
-            <div className="text-5xl mb-4">📷</div>
-            <p className="text-white/60 text-center text-sm px-6">
-              Click <span className="text-cyan-400 font-semibold">Start Camera</span> to begin sign detection
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-stone-900/95 p-6 text-center">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-teal-900/50 text-teal-300">
+              <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.5}
+                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                />
+              </svg>
+            </div>
+            <p className="text-sm text-stone-300">
+              Start the camera, then sign <span className="font-medium text-teal-300">whole words</span> (hold each sign
+              ~1.2s).
             </p>
           </div>
         )}
 
-        {/* Loading overlay */}
         {isCameraActive && isLoading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-brand-darker/80 backdrop-blur-sm">
-            <div className="w-12 h-12 border-2 border-violet-500 border-t-transparent rounded-full animate-spin mb-4" />
-            <p className="text-white/60 text-sm">Loading hand detection model…</p>
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-stone-900/85">
+            <div className="h-10 w-10 animate-spin rounded-full border-2 border-teal-400 border-t-transparent" />
+            <p className="mt-3 text-sm text-stone-400">Loading hand tracking…</p>
           </div>
         )}
 
-        {/* Error overlay */}
         {error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-brand-darker/95 p-6">
-            <div className="text-4xl mb-4">⚠️</div>
-            <p className="text-red-400 text-center text-sm">{error}</p>
+          <div className="absolute inset-0 flex items-center justify-center bg-stone-900/95 p-6">
+            <p className="text-center text-sm text-red-300">{error}</p>
           </div>
         )}
 
-        {/* Status bar */}
         {isCameraActive && isReady && (
-          <div className="absolute top-4 left-4 flex items-center gap-2 px-3 py-1.5 rounded-lg glass border border-emerald-500/30">
+          <div className="absolute left-4 top-4 flex items-center gap-2 rounded-lg bg-stone-900/70 px-3 py-1.5 backdrop-blur-sm">
             <div className="status-active" />
-            <span className="text-xs text-emerald-400 font-medium">{fps} FPS</span>
+            <span className="text-xs font-medium text-teal-300">{fps} FPS</span>
           </div>
         )}
 
-        {/* Current letter indicator */}
         <AnimatePresence>
-          {currentLetter && (
+          {currentWord && (
             <motion.div
-              key={currentLetter}
-              initial={{ scale: 0.5, opacity: 0 }}
+              key={currentWord}
+              initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
+              exit={{ scale: 0.95, opacity: 0 }}
               className="absolute bottom-6 right-6"
             >
               <div
-                className={`w-20 h-20 rounded-2xl glass border flex flex-col items-center justify-center transition-all duration-200 ${
-                  isHolding
-                    ? "border-emerald-500/60 shadow-lg shadow-emerald-500/20"
-                    : "border-violet-500/40"
+                className={`rounded-2xl border bg-stone-900/80 px-4 py-3 backdrop-blur-md ${
+                  isHolding ? "border-emerald-400/60" : "border-teal-400/40"
                 }`}
               >
-                <span className="text-4xl font-black text-white">{currentLetter}</span>
-                {/* Confidence ring */}
-                <div className="w-12 mt-1 h-1 bg-brand-border rounded-full overflow-hidden">
+                <p className="text-[10px] uppercase tracking-widest text-stone-400">Detected</p>
+                <p className="font-display text-2xl font-bold text-white">{currentWord}</p>
+                <div className="mt-2 h-1 w-24 overflow-hidden rounded-full bg-stone-700">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 transition-all duration-300"
+                    className="h-full rounded-full bg-teal-400 transition-all"
                     style={{ width: `${confidencePct}%` }}
                   />
                 </div>
@@ -213,55 +197,39 @@ export default function CameraPanel({ onTextUpdate, isActive }: CameraPanelProps
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Hands detected count */}
-        {isCameraActive && isReady && (
-          <div className="absolute top-4 right-4 px-3 py-1.5 rounded-lg glass border border-white/10 text-xs text-white/50">
-            {hands.length} hand{hands.length !== 1 ? "s" : ""} detected
-          </div>
-        )}
       </div>
 
-      {/* Recognized text output */}
-      <div className="rounded-2xl glass border border-brand-border p-4">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-xs text-white/40 uppercase tracking-widest">Recognized Text</span>
+      <div className="shrink-0 rounded-2xl border border-stone-200 bg-white p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-xs font-medium uppercase tracking-wider text-stone-500">Recognized words</span>
           <div className="flex gap-2">
             <button
-              onClick={deleteLast}
-              className="px-3 py-1 rounded-lg text-xs glass border border-white/10 hover:border-white/20 text-white/60 hover:text-white transition-all"
+              type="button"
+              onClick={deleteLastWord}
+              className="rounded-lg border border-stone-200 px-3 py-1 text-xs text-stone-600 hover:bg-stone-50"
             >
-              ⌫ Delete
+              Undo word
             </button>
             <button
-              onClick={addSpace}
-              className="px-3 py-1 rounded-lg text-xs glass border border-white/10 hover:border-white/20 text-white/60 hover:text-white transition-all"
-            >
-              Space
-            </button>
-            <button
+              type="button"
               onClick={clearText}
-              className="px-3 py-1 rounded-lg text-xs glass border border-red-500/20 hover:border-red-500/40 text-red-400 hover:text-red-300 transition-all"
+              className="rounded-lg border border-red-200 px-3 py-1 text-xs text-red-600 hover:bg-red-50"
             >
               Clear
             </button>
           </div>
         </div>
-        <div className="min-h-[60px] recognized-text">
+        <p className="min-h-[3rem] text-lg leading-relaxed text-stone-800">
           {recognizedText || (
-            <span className="text-white/20 italic text-base">
-              Sign letters to see them appear here…
-            </span>
+            <span className="text-stone-400">Sign a word like HELLO, YES, THANK YOU, or LOVE…</span>
           )}
-          <span className="inline-block w-0.5 h-5 bg-violet-400 ml-0.5 animate-pulse" />
-        </div>
+        </p>
       </div>
 
-      {/* Tips */}
       {isCameraActive && isReady && (
-        <div className="text-xs text-white/30 text-center">
-          Hold each sign for <span className="text-violet-400">0.8s</span> to register · Pause hand to add a space
-        </div>
+        <p className="text-center text-xs text-stone-500">
+          Hold each sign steady for about 1.2 seconds. Pause briefly between words.
+        </p>
       )}
     </div>
   );

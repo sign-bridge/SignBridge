@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { HandLandmarks } from "@/lib/aslGestures";
+import { mirrorLandmarks, mirroredHandLabel } from "@/lib/landmarks";
 
 export type Handedness = "Left" | "Right";
 
@@ -40,9 +41,7 @@ export function useHandDetection(
 
   const handsRef = useRef<unknown>(null);
   const cameraRef = useRef<unknown>(null);
-  const animFrameRef = useRef<number | null>(null);
   const fpsCounterRef = useRef({ frames: 0, lastTime: Date.now() });
-  const latestHandsRef = useRef<DetectedHand[]>([]);
 
   const drawLandmarks = useCallback(
     (ctx: CanvasRenderingContext2D, hands: DetectedHand[], width: number, height: number) => {
@@ -50,8 +49,6 @@ export function useHandDetection(
 
       for (const hand of hands) {
         const landmarks = hand.landmarks;
-
-        // Draw connections
         const connections = [
           [0, 1], [1, 2], [2, 3], [3, 4],
           [0, 5], [5, 6], [6, 7], [7, 8],
@@ -60,7 +57,7 @@ export function useHandDetection(
           [13, 17], [0, 17], [17, 18], [18, 19], [19, 20],
         ];
 
-        ctx.strokeStyle = "rgba(124, 58, 237, 0.7)";
+        ctx.strokeStyle = "rgba(13, 148, 136, 0.75)";
         ctx.lineWidth = 2;
 
         for (const [a, b] of connections) {
@@ -72,7 +69,6 @@ export function useHandDetection(
           ctx.stroke();
         }
 
-        // Draw landmarks
         const fingerTips = [4, 8, 12, 16, 20];
         for (let i = 0; i < landmarks.length; i++) {
           const lm = landmarks[i];
@@ -82,9 +78,7 @@ export function useHandDetection(
 
           ctx.beginPath();
           ctx.arc(x, y, isTip ? 6 : 4, 0, Math.PI * 2);
-          ctx.fillStyle = isTip
-            ? "rgba(6, 182, 212, 0.9)"
-            : "rgba(139, 92, 246, 0.8)";
+          ctx.fillStyle = isTip ? "rgba(45, 212, 191, 0.95)" : "rgba(168, 162, 158, 0.9)";
           ctx.fill();
 
           ctx.beginPath();
@@ -93,11 +87,11 @@ export function useHandDetection(
           ctx.fill();
         }
 
-        // Draw handedness label
         const wrist = landmarks[0];
-        ctx.fillStyle = hand.handedness === "Right" ? "rgba(6, 182, 212, 0.9)" : "rgba(124, 58, 237, 0.9)";
-        ctx.font = "bold 14px Inter, sans-serif";
-        ctx.fillText(hand.handedness, wrist.x * width - 20, wrist.y * height + 20);
+        const label = mirroredHandLabel(hand.handedness);
+        ctx.fillStyle = label === "Right" ? "rgba(45, 212, 191, 0.95)" : "rgba(251, 191, 36, 0.95)";
+        ctx.font = "600 13px DM Sans, system-ui, sans-serif";
+        ctx.fillText(label, wrist.x * width - 24, wrist.y * height + 22);
       }
     },
     []
@@ -110,7 +104,6 @@ export function useHandDetection(
 
     async function loadMediaPipe() {
       try {
-        // Dynamically load MediaPipe from CDN
         await loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js");
         await loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js");
         await loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js");
@@ -151,7 +144,7 @@ export function useHandDetection(
           modelComplexity: 1,
           minDetectionConfidence: 0.7,
           minTrackingConfidence: 0.5,
-          selfieMode: true,
+          selfieMode: false,
         });
 
         hands.onResults((results: HandResults) => {
@@ -161,15 +154,14 @@ export function useHandDetection(
 
           if (results.multiHandLandmarks && results.multiHandedness) {
             for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+              const rawLabel = results.multiHandedness[i].label as Handedness;
               detectedHands.push({
-                landmarks: results.multiHandLandmarks[i],
-                handedness: results.multiHandedness[i].label as Handedness,
+                landmarks: mirrorLandmarks(results.multiHandLandmarks[i]),
+                handedness: rawLabel,
                 score: results.multiHandedness[i].score,
               });
             }
           }
-
-          latestHandsRef.current = detectedHands;
 
           if (canvasRef.current && videoRef.current) {
             const canvas = canvasRef.current;
@@ -196,7 +188,9 @@ export function useHandDetection(
           const camera = new Camera(videoRef.current, {
             onFrame: async () => {
               if (handsRef.current && videoRef.current) {
-                await (handsRef.current as { send: (input: { image: HTMLVideoElement }) => Promise<void> }).send({ image: videoRef.current });
+                await (
+                  handsRef.current as { send: (input: { image: HTMLVideoElement }) => Promise<void> }
+                ).send({ image: videoRef.current });
               }
             },
             width: 640,
@@ -223,7 +217,6 @@ export function useHandDetection(
 
     return () => {
       destroyed = true;
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       if (cameraRef.current) {
         (cameraRef.current as { stop: () => void }).stop();
       }

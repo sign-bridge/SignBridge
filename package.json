@@ -9,22 +9,23 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@mediapipe/hands": "^0.4.1675469240",
-    "@mediapipe/drawing_utils": "^0.3.1675466124",
     "@mediapipe/camera_utils": "^0.3.1675466862",
-    "@react-three/fiber": "^8.17.10",
+    "@mediapipe/drawing_utils": "^0.3.1675466124",
+    "@mediapipe/hands": "^0.4.1675469240",
     "@react-three/drei": "^9.117.0",
-    "@tensorflow/tfjs": "^4.22.0",
+    "@react-three/fiber": "^8.17.10",
     "@tensorflow-models/hand-pose-detection": "^2.0.1",
+    "@tensorflow/tfjs": "^4.22.0",
+    "clsx": "^2.1.1",
     "fingerpose": "^0.1.0",
     "framer-motion": "^11.11.17",
+    "lucide-react": "^0.460.0",
     "next": "15.0.3",
+    "pose-viewer": "^1.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "^0.170.0",
-    "lucide-react": "^0.460.0",
-    "clsx": "^2.1.1",
-    "tailwind-merge": "^2.5.4"
+    "tailwind-merge": "^2.5.4",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@types/node": "^20",

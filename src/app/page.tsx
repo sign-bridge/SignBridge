@@ -1,361 +1,217 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
 import Link from "next/link";
+import { motion } from "framer-motion";
+import {
+  BookOpen,
+  Camera,
+  Keyboard,
+  Shield,
+  Users,
+  ArrowRight,
+  GraduationCap,
+} from "lucide-react";
 
 const features = [
   {
-    icon: "✍️",
+    icon: Keyboard,
     title: "Type to Sign",
     description:
-      "Type any text and watch a fluid 3D avatar perform the signs in real-time — perfect for hearing people communicating with the deaf.",
-    gradient: "from-violet-600/20 to-purple-600/10",
-    border: "border-violet-500/30",
-    glow: "shadow-violet-500/20",
+      "Hearing learners and teachers type in English. A skeleton signer performs real ASL animation powered by the same pose engine as sign.mt.",
   },
   {
-    icon: "📷",
+    icon: Camera,
     title: "Sign to Text",
     description:
-      "Deaf users simply sign in front of their camera. SignBridge recognizes the gestures and converts them to readable text instantly.",
-    gradient: "from-cyan-600/20 to-teal-600/10",
-    border: "border-cyan-500/30",
-    glow: "shadow-cyan-500/20",
+      "Deaf users sign whole words in front of the camera. SignBridge recognizes common ASL vocabulary and builds a sentence word by word.",
   },
   {
-    icon: "⚡",
-    title: "Real-Time Processing",
+    icon: GraduationCap,
+    title: "Built for Classrooms",
     description:
-      "Powered by MediaPipe and TensorFlow.js — everything runs locally in your browser with zero latency and full privacy.",
-    gradient: "from-amber-600/20 to-orange-600/10",
-    border: "border-amber-500/30",
-    glow: "shadow-amber-500/20",
+      "Designed for lessons, practice sessions, and one-on-one conversations—not as a replacement for interpreters, but as a learning companion.",
   },
   {
-    icon: "🌐",
-    title: "ASL Support",
+    icon: Shield,
+    title: "Privacy by Design",
     description:
-      "Full American Sign Language support with all 26 alphabet letters plus the 100 most common everyday signs.",
-    gradient: "from-emerald-600/20 to-green-600/10",
-    border: "border-emerald-500/30",
-    glow: "shadow-emerald-500/20",
+      "Camera processing runs in your browser. Text-to-sign uses sign.mt’s public pose API; no account required.",
   },
-];
-
-const stats = [
-  { label: "Signs Supported", value: "126+", color: "text-violet-400" },
-  { label: "Avg. Latency", value: "<50ms", color: "text-cyan-400" },
-  { label: "Works Offline", value: "100%", color: "text-emerald-400" },
-  { label: "Privacy-First", value: "Always", color: "text-amber-400" },
 ];
 
 export default function Home() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: containerRef });
-  const y = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
-  const opacity = useTransform(scrollYProgress, [0, 0.5], [1, 0]);
-
   return (
-    <main
-      ref={containerRef}
-      className="relative min-h-screen bg-brand-dark overflow-hidden"
-    >
-      {/* Animated background */}
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute inset-0 grid-overlay opacity-50" />
-        <div className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-violet-900/20 rounded-full blur-[120px] animate-pulse-slow" />
-        <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-cyan-900/20 rounded-full blur-[100px] animate-pulse-slow" style={{ animationDelay: "1.5s" }} />
-        <div className="absolute top-1/2 left-1/2 w-[400px] h-[400px] bg-purple-900/10 rounded-full blur-[80px] animate-float" />
-      </div>
-
-      {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 py-4 glass border-b border-white/5">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center text-sm font-bold">
-            S
-          </div>
-          <span className="font-bold text-lg tracking-tight">SignBridge</span>
+    <main className="min-h-screen">
+      <header className="sticky top-0 z-50 border-b border-stone-200/80 bg-brand-paper/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-sm font-bold text-white">
+              SB
+            </div>
+            <span className="font-display text-lg font-semibold tracking-tight">SignBridge</span>
+          </Link>
+          <nav className="hidden items-center gap-8 text-sm text-stone-600 md:flex">
+            <a href="#how" className="hover:text-teal-800">
+              How it works
+            </a>
+            <a href="#features" className="hover:text-teal-800">
+              Features
+            </a>
+          </nav>
+          <Link href="/translate" className="btn-primary text-sm">
+            Open classroom
+          </Link>
         </div>
-        <div className="hidden md:flex items-center gap-8 text-sm text-white/60">
-          <a href="#features" className="hover:text-white transition-colors">Features</a>
-          <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
-          <a href="#about" className="hover:text-white transition-colors">About</a>
-        </div>
-        <Link
-          href="/translate"
-          className="btn-primary text-sm relative z-10"
-        >
-          Launch App
-        </Link>
-      </nav>
+      </header>
 
-      {/* Hero Section */}
-      <section className="relative min-h-screen flex flex-col items-center justify-center text-center px-6 pt-20">
-        <motion.div
-          style={{ y, opacity }}
-          className="relative z-10 max-w-5xl mx-auto"
-        >
-          {/* Badge */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass border border-violet-500/30 text-sm text-violet-300 mb-8"
-          >
-            <div className="status-active" />
-            <span>Real-time sign language translation</span>
-          </motion.div>
+      <section className="relative overflow-hidden border-b border-stone-200 bg-gradient-to-b from-teal-50/80 to-brand-paper px-6 pb-20 pt-16 md:pb-28 md:pt-24">
+        <div className="pointer-events-none absolute -right-32 top-0 h-96 w-96 rounded-full bg-amber-100/60 blur-3xl" />
+        <div className="pointer-events-none absolute -left-24 bottom-0 h-80 w-80 rounded-full bg-teal-100/50 blur-3xl" />
 
-          {/* Headline */}
-          <motion.h1
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-            className="text-6xl md:text-8xl font-black tracking-tight leading-none mb-6"
-          >
-            <span className="text-white">Bridge the</span>
-            <br />
-            <span className="gradient-text">Communication</span>
-            <br />
-            <span className="text-white">Gap</span>
-          </motion.h1>
-
-          {/* Subtitle */}
+        <div className="relative mx-auto max-w-4xl text-center">
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="text-xl md:text-2xl text-white/50 max-w-3xl mx-auto mb-12 leading-relaxed font-light"
+            className="mb-6 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white px-4 py-1.5 text-sm font-medium text-teal-800"
           >
-            Bidirectional real-time communication between deaf and hearing people.
-            Type text to animate signs. Sign on camera to generate text. No servers, no latency, no barriers.
+            <BookOpen className="h-4 w-4" aria-hidden />
+            Educational sign language bridge
           </motion.p>
 
-          {/* CTAs */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
+          <motion.h1
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.6 }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16"
+            transition={{ delay: 0.1 }}
+            className="font-display text-4xl font-semibold leading-tight tracking-tight text-brand-ink md:text-6xl"
           >
-            <Link
-              href="/translate"
-              className="group relative inline-flex items-center gap-3 px-8 py-4 rounded-2xl font-bold text-lg overflow-hidden"
-              style={{ background: "linear-gradient(135deg, #7C3AED, #06B6D4)" }}
-            >
-              <div className="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-              <span className="relative">Start Communicating</span>
-              <svg className="relative w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
+            Help deaf and hearing people
+            <span className="block text-teal-800">learn together</span>
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-stone-600"
+          >
+            SignBridge is a two-way classroom tool: type a message to watch ASL signing, or sign words on camera
+            to show text. Clear visuals, calm design, and technology borrowed from the open sign language community.
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row"
+          >
+            <Link href="/translate" className="btn-primary gap-2 px-8 py-3 text-base">
+              Start a session
+              <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
-            <a
-              href="#how-it-works"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl font-semibold text-white/70 hover:text-white glass border border-white/10 hover:border-white/20 transition-all"
-            >
-              See How It Works
+            <a href="#how" className="btn-secondary px-8 py-3 text-base">
+              See how it works
             </a>
           </motion.div>
-
-          {/* Stats bar */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.8 }}
-            className="flex flex-wrap items-center justify-center gap-8 md:gap-12"
-          >
-            {stats.map((stat) => (
-              <div key={stat.label} className="text-center">
-                <div className={`text-3xl font-black ${stat.color}`}>{stat.value}</div>
-                <div className="text-sm text-white/40 mt-1">{stat.label}</div>
-              </div>
-            ))}
-          </motion.div>
-        </motion.div>
-
-        {/* Scroll indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.5 }}
-          className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-white/30"
-        >
-          <span className="text-xs uppercase tracking-widest">Scroll</span>
-          <div className="w-px h-12 bg-gradient-to-b from-white/30 to-transparent" />
-        </motion.div>
+        </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="relative py-32 px-6">
-        <div className="max-w-6xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="text-center mb-20"
-          >
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass border border-cyan-500/30 text-sm text-cyan-300 mb-6">
-              Bidirectional Communication
-            </div>
-            <h2 className="text-5xl font-black tracking-tight mb-4">
-              Two Ways to Connect
-            </h2>
-            <p className="text-white/50 text-lg max-w-2xl mx-auto">
-              Whether you're hearing or deaf, SignBridge gives you a seamless way to communicate.
+      <section id="how" className="px-6 py-20 md:py-28">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-14 text-center">
+            <h2 className="font-display text-3xl font-semibold text-brand-ink md:text-4xl">Two directions, one room</h2>
+            <p className="mx-auto mt-4 max-w-xl text-stone-600">
+              Whether you are teaching, learning, or practicing with a friend, pick the mode that matches who is
+              speaking.
             </p>
-          </motion.div>
+          </div>
 
-          <div className="grid md:grid-cols-2 gap-8">
-            {/* Text to Sign */}
-            <motion.div
-              initial={{ opacity: 0, x: -40 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.7 }}
-              className="relative group"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-violet-600/10 to-transparent rounded-3xl blur-xl group-hover:from-violet-600/20 transition-all duration-500" />
-              <div className="relative glass border border-violet-500/20 rounded-3xl p-8 hover:border-violet-500/40 transition-all duration-300">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-2xl bg-violet-500/20 border border-violet-500/30 flex items-center justify-center text-2xl">
-                    ✍️
-                  </div>
-                  <div>
-                    <div className="text-xs text-violet-400 uppercase tracking-widest mb-1">Hearing → Deaf</div>
-                    <h3 className="text-2xl font-bold">Type to Sign</h3>
-                  </div>
-                </div>
-                <div className="space-y-4 text-white/60">
-                  {["Type your message in the text field", "SignBridge translates word by word", "3D avatar performs the signs in real time", "Deaf person sees the full animation"].map((step, i) => (
-                    <div key={i} className="flex items-start gap-3">
-                      <div className="w-6 h-6 rounded-full bg-violet-500/30 border border-violet-500/50 flex items-center justify-center text-xs font-bold text-violet-300 shrink-0 mt-0.5">
-                        {i + 1}
-                      </div>
-                      <span>{step}</span>
-                    </div>
-                  ))}
-                </div>
+          <div className="grid gap-8 md:grid-cols-2">
+            <article className="panel p-8">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-100 text-teal-800">
+                <Keyboard className="h-6 w-6" aria-hidden />
               </div>
-            </motion.div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">Hearing → Deaf</p>
+              <h3 className="mt-1 font-display text-2xl font-semibold">Type to Sign</h3>
+              <ol className="mt-6 space-y-3 text-sm leading-relaxed text-stone-600">
+                <li>1. Type your message in plain English.</li>
+                <li>2. SignBridge requests an ASL pose sequence from sign.mt.</li>
+                <li>3. A skeleton signer animates each sign—easy to read hand shape and movement.</li>
+              </ol>
+            </article>
 
-            {/* Sign to Text */}
-            <motion.div
-              initial={{ opacity: 0, x: 40 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.7 }}
-              className="relative group"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-cyan-600/10 to-transparent rounded-3xl blur-xl group-hover:from-cyan-600/20 transition-all duration-500" />
-              <div className="relative glass border border-cyan-500/20 rounded-3xl p-8 hover:border-cyan-500/40 transition-all duration-300">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-2xl">
-                    📷
-                  </div>
-                  <div>
-                    <div className="text-xs text-cyan-400 uppercase tracking-widest mb-1">Deaf → Hearing</div>
-                    <h3 className="text-2xl font-bold">Sign to Text</h3>
-                  </div>
-                </div>
-                <div className="space-y-4 text-white/60">
-                  {["Deaf user faces the camera", "MediaPipe tracks 21 hand landmarks in real time", "AI classifies each gesture into a letter or word", "Text appears instantly for the hearing person"].map((step, i) => (
-                    <div key={i} className="flex items-start gap-3">
-                      <div className="w-6 h-6 rounded-full bg-cyan-500/30 border border-cyan-500/50 flex items-center justify-center text-xs font-bold text-cyan-300 shrink-0 mt-0.5">
-                        {i + 1}
-                      </div>
-                      <span>{step}</span>
-                    </div>
-                  ))}
-                </div>
+            <article className="panel p-8">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                <Camera className="h-6 w-6" aria-hidden />
               </div>
-            </motion.div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">Deaf → Hearing</p>
+              <h3 className="mt-1 font-display text-2xl font-semibold">Sign to Text</h3>
+              <ol className="mt-6 space-y-3 text-sm leading-relaxed text-stone-600">
+                <li>1. Turn on the camera and sign full words (HELLO, THANK YOU, YES…).</li>
+                <li>2. Hold each sign steady for about 1.2 seconds.</li>
+                <li>3. Words appear in the transcript panel for your partner to read.</li>
+              </ol>
+            </article>
           </div>
         </div>
       </section>
 
-      {/* Features */}
-      <section id="features" className="relative py-32 px-6">
-        <div className="max-w-6xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-20"
-          >
-            <h2 className="text-5xl font-black tracking-tight mb-4">
-              Built for the Real World
-            </h2>
-            <p className="text-white/50 text-lg max-w-2xl mx-auto">
-              Every feature is crafted for accessibility, speed, and privacy.
-            </p>
-          </motion.div>
+      <section id="features" className="border-t border-stone-200 bg-white px-6 py-20 md:py-28">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-14 flex items-end justify-between gap-6">
+            <div>
+              <h2 className="font-display text-3xl font-semibold md:text-4xl">Why educators choose SignBridge</h2>
+              <p className="mt-3 max-w-lg text-stone-600">
+                Grounded in open sign language research—not generic AI chrome.
+              </p>
+            </div>
+            <Users className="hidden h-12 w-12 text-stone-300 md:block" aria-hidden />
+          </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {features.map((feature, i) => (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 30 }}
+          <div className="grid gap-6 sm:grid-cols-2">
+            {features.map((f, i) => (
+              <motion.article
+                key={f.title}
+                initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: i * 0.1 }}
-                className={`relative group rounded-2xl p-6 bg-gradient-to-br ${feature.gradient} border ${feature.border} hover:shadow-xl ${feature.glow} transition-all duration-300 hover:-translate-y-1`}
+                transition={{ delay: i * 0.05 }}
+                className="rounded-2xl border border-stone-100 bg-brand-cream/50 p-6"
               >
-                <div className="text-4xl mb-4">{feature.icon}</div>
-                <h3 className="font-bold text-lg mb-2">{feature.title}</h3>
-                <p className="text-white/50 text-sm leading-relaxed">{feature.description}</p>
-              </motion.div>
+                <f.icon className="mb-4 h-6 w-6 text-teal-700" aria-hidden />
+                <h3 className="font-display text-lg font-semibold">{f.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-stone-600">{f.description}</p>
+              </motion.article>
             ))}
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="relative py-32 px-6">
-        <div className="max-w-4xl mx-auto text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="relative"
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-violet-900/30 to-cyan-900/30 rounded-4xl blur-3xl" />
-            <div className="relative glass border border-white/10 rounded-3xl p-16">
-              <div className="text-6xl mb-6">🤝</div>
-              <h2 className="text-5xl font-black tracking-tight mb-6">
-                Ready to <span className="gradient-text">Bridge</span> the Gap?
-              </h2>
-              <p className="text-white/50 text-lg mb-10 max-w-xl mx-auto">
-                No downloads, no sign-up, no servers. Just open SignBridge and start communicating.
-              </p>
-              <Link
-                href="/translate"
-                className="inline-flex items-center gap-3 px-10 py-5 rounded-2xl font-bold text-xl"
-                style={{ background: "linear-gradient(135deg, #7C3AED, #06B6D4)" }}
-              >
-                Open SignBridge
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-                </svg>
-              </Link>
-            </div>
-          </motion.div>
+      <section className="px-6 py-20">
+        <div className="panel mx-auto max-w-3xl p-10 text-center md:p-14">
+          <h2 className="font-display text-3xl font-semibold">Ready for your next lesson?</h2>
+          <p className="mx-auto mt-4 max-w-md text-stone-600">
+            No install, no sign-up. Open the classroom and try both modes in under a minute.
+          </p>
+          <Link href="/translate" className="btn-primary mt-8 gap-2 px-10 py-3 text-base">
+            Open SignBridge
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-white/5 py-10 px-6">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-white/40 text-sm">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center text-xs font-bold text-white">S</div>
-            <span>SignBridge — Bridging Worlds</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="status-active" />
-            <span>All processing happens locally in your browser</span>
-          </div>
-        </div>
+      <footer className="border-t border-stone-200 px-6 py-8 text-center text-sm text-stone-500">
+        <p>
+          SignBridge · Text-to-sign powered by{" "}
+          <a
+            href="https://github.com/sign/translate"
+            className="text-teal-700 underline-offset-2 hover:underline"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            sign.mt
+          </a>{" "}
+          · Built for learning
+        </p>
       </footer>
     </main>
   );
